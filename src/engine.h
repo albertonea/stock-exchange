@@ -10,20 +10,35 @@
 
 typedef enum {
    ORDER_OK,
-   FAILED_ZERO_QUANTITY
+   FAILED_ZERO_QUANTITY,
+   FAILED_OUT_OF_MEMORY,
+   FAILED_PRICE_TOO_FAR,
 } OrderStatus;
 
 typedef struct Orderbook Orderbook;
-typedef struct Matches Matches;
+
+typedef struct {
+   uint64_t price;
+   uint64_t quantity;
+} Match;
+
+typedef struct {
+   Match* matched;
+   int count;
+   int capacity;
+} Matches;
+
 
 Orderbook* orderbook_create(void);
 void orderbook_destroy(Orderbook* orderbook);
 
-Matches* create_matches(void);
+Matches* matches_create(void);
+void matches_destroy(Matches* matches);
 
-OrderStatus place_order(Orderbook* orderbook, bool isBuy, uint64_t price, uint64_t quantity, Matches* out);
-uint64_t best_buy(Orderbook* orderbook);
-uint64_t best_sell(Orderbook* orderbook);
+
+OrderStatus place_order(Orderbook* orderbook, bool isBid, uint64_t price, uint64_t quantity, Matches* out);
+uint64_t best_bid(Orderbook* orderbook);
+uint64_t best_ask(Orderbook* orderbook);
 
 
 #endif //ORDER_MATCHING_ENGINE_ENGINE_H
