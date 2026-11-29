@@ -6,14 +6,22 @@ set(CMAKE_C_STANDARD 11)
 enable_testing()
 add_subdirectory(vendor/Unity)
 
-add_executable(test_engine tests/test_engine.c src/engine.c)
+add_executable(test_engine tests/test_engine.c src/engine.c src/queue.c)
 target_include_directories(test_engine PRIVATE src)
 target_link_libraries(test_engine PRIVATE unity::framework)
 
 add_test(NAME test_engine COMMAND test_engine)
 
+add_executable(test_queue tests/test_queue.c src/queue.c)
+target_include_directories(test_queue PRIVATE src)
+target_link_libraries(test_queue PRIVATE unity::framework)
+
+add_test(NAME test_queue COMMAND test_queue)
+
 add_executable(order_matching_engine
         src/engine.c
         src/engine.h
-        src/main.c)
+        src/main.c
+        src/queue.c
+        src/queue.h)
 

@@ -13,6 +13,7 @@ typedef enum {
    FAILED_ZERO_QUANTITY,
    FAILED_OUT_OF_MEMORY,
    FAILED_PRICE_TOO_FAR,
+   FAILED_NO_LIQUIDITY,
 } OrderStatus;
 
 typedef struct Orderbook Orderbook;
@@ -37,6 +38,7 @@ void matches_destroy(Matches* matches);
 
 
 OrderStatus place_order(Orderbook* orderbook, bool isBid, uint64_t price, uint64_t quantity, Matches* out);
+OrderStatus place_market_order(Orderbook* orderbook, bool isBid, uint64_t quantity, Matches* out);
 uint64_t best_bid(Orderbook* orderbook);
 uint64_t best_ask(Orderbook* orderbook);
 
