@@ -1,6 +1,3 @@
-//
-// Created by Albert Onea on 13/11/2026.
-//
 #pragma once
 
 #ifndef ORDER_MATCHING_ENGINE_ENGINE_H
@@ -43,4 +40,4 @@ uint64_t best_bid(Orderbook* orderbook);
 uint64_t best_ask(Orderbook* orderbook);
 
 
-#endif //ORDER_MATCHING_ENGINE_ENGINE_H
+#endif

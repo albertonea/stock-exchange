@@ -1,7 +1,3 @@
-//
-// Created by Albert Onea on 16/11/2026.
-//
-
 #include "queue.h"
 #include "../vendor/Unity/src/unity.h"
 

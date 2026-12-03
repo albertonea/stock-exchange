@@ -1,7 +1,3 @@
-//
-// Created by Albert Onea on 13/11/2026.
-//
-
 #include "../vendor/Unity/src/unity.h"
 #include <engine.h>
 #include <stdlib.h>

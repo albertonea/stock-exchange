@@ -1,7 +1,3 @@
-//
-// Created by Albert Onea on 16/11/2026.
-//
-
 #ifndef ORDER_MATCHING_ENGINE_QUEUE_H
 #define ORDER_MATCHING_ENGINE_QUEUE_H
 
@@ -19,4 +15,4 @@ uint64_t queue_peek(const Queue* queue);
 uint64_t queue_pop(Queue* queue);
 void queue_reduce_front(Queue* queue, uint64_t amount);
 
-#endif //ORDER_MATCHING_ENGINE_QUEUE_H
+#endif

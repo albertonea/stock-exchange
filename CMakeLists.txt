@@ -25,3 +25,5 @@ add_executable(order_matching_engine
         src/queue.c
         src/queue.h)
 
+add_library(engine SHARED src/engine.c src/queue.c)
+target_include_directories(engine PUBLIC src)

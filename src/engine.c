@@ -89,7 +89,6 @@ bool matches_push(Matches* m, Match match) {
     return true;
 }
 
-// Fills against the oldest order at the best price (price-time priority).
 static uint64_t take_from_best(Side* s, uint64_t wanted, Matches* m) {
     Queue* level = s->levels[s->best];
     uint64_t resting = queue_peek(level);
