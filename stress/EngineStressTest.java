@@ -42,7 +42,7 @@ public class EngineStressTest {
         MATCHES_CREATE = bind(linker, symbols, "matches_create", FunctionDescriptor.of(ADDRESS));
         MATCHES_DESTROY = bind(linker, symbols, "matches_destroy", FunctionDescriptor.ofVoid(ADDRESS));
         PLACE_ORDER = bind(linker, symbols, "place_order",
-                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BOOLEAN, JAVA_LONG, JAVA_LONG, ADDRESS));
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BOOLEAN, JAVA_LONG, JAVA_LONG, ADDRESS, ADDRESS));
         PLACE_MARKET_ORDER = bind(linker, symbols, "place_market_order",
                 FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BOOLEAN, JAVA_LONG, ADDRESS));
         BEST_BID = bind(linker, symbols, "best_bid", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
@@ -170,7 +170,7 @@ public class EngineStressTest {
         for (int i = 0, n = o.size; i < n; i++) {
             byte t = type[i];
             int status = t <= SELL_LIMIT
-                    ? (int) PLACE_ORDER.invokeExact(book, t == BUY_LIMIT, price[i], qty[i], matches)
+                    ? (int) PLACE_ORDER.invokeExact(book, t == BUY_LIMIT, price[i], qty[i], matches, MemorySegment.NULL)
                     : (int) PLACE_MARKET_ORDER.invokeExact(book, t == BUY_MARKET, qty[i], matches);
             if (status != ORDER_OK) rejected++;
             fills += takeMatchCount(matches);

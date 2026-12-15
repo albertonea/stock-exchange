@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "engine.h"
+#include "order_pool.h"
 #include "queue.h"
 
 #define MAX_PRICE 10000
@@ -17,6 +18,7 @@ typedef struct {
 struct Orderbook {
     Side asks;
     Side bids;
+    OrderPool* pool;
 };
 
 static void side_init(Side* s, uint64_t empty, int step) {
@@ -33,6 +35,8 @@ static void side_destroy(Side* s) {
 Orderbook* orderbook_create(void) {
     Orderbook* orderbook = calloc(1, sizeof(Orderbook));
     if (orderbook == NULL) return NULL;
+    orderbook->pool = order_pool_create();
+    if (orderbook->pool == NULL) { free(orderbook); return NULL; }
     side_init(&orderbook->bids, 0, -1);
     side_init(&orderbook->asks, UINT64_MAX, 1);
     return orderbook;
@@ -41,6 +45,7 @@ Orderbook* orderbook_create(void) {
 void orderbook_destroy(Orderbook* orderbook) {
     side_destroy(&orderbook->bids);
     side_destroy(&orderbook->asks);
+    order_pool_destroy(orderbook->pool);
     free(orderbook);
 }
 
@@ -89,14 +94,20 @@ bool matches_push(Matches* m, Match match) {
     return true;
 }
 
-static uint64_t take_from_best(Side* s, uint64_t wanted, Matches* m) {
-    Queue* level = s->levels[s->best];
-    uint64_t resting = queue_peek(level);
-    uint64_t fill = wanted < resting ? wanted : resting;
+static void remove_order(OrderPool* pool, Side* s, Order* order) {
+    uint64_t price = order->price;
+    Queue* level = s->levels[price];
+    queue_unlink(level, order);
+    order_pool_release(pool, order);
+    if (price == s->best && queue_is_empty(level)) advance_best(s);
+}
+
+static uint64_t take_from_best(OrderPool* pool, Side* s, uint64_t wanted, Matches* m) {
+    Order* resting = queue_front(s->levels[s->best]);
+    uint64_t fill = wanted < resting->quantity ? wanted : resting->quantity;
     matches_push(m, (Match){ s->best, fill });
-    if (fill == resting) queue_pop(level);
-    else queue_reduce_front(level, fill);
-    if (queue_is_empty(level)) advance_best(s);
+    if (fill == resting->quantity) remove_order(pool, s, resting);
+    else resting->quantity -= fill;
     return fill;
 }
 
@@ -105,32 +116,41 @@ static bool crosses(const Side* resting, uint64_t limit) {
     return resting->step > 0 ? resting->best <= limit : resting->best >= limit;
 }
 
-static uint64_t match_against(Side* resting, uint64_t limit, uint64_t qty, Matches* m) {
+static uint64_t match_against(OrderPool* pool, Side* resting, uint64_t limit, uint64_t qty, Matches* m) {
     while (qty > 0 && crosses(resting, limit))
-        qty -= take_from_best(resting, qty, m);
+        qty -= take_from_best(pool, resting, qty, m);
     return qty;
 }
 
-static bool rest_order(Side* s, uint64_t price, uint64_t qty) {
+static Order* rest_order(OrderPool* pool, Side* s, bool isBid, uint64_t price, uint64_t qty) {
     if (s->levels[price] == NULL) {
         s->levels[price] = queue_create();
-        if (s->levels[price] == NULL) return false;
+        if (s->levels[price] == NULL) return NULL;
     }
-    if (!queue_push(s->levels[price], qty)) return false;
+    Order* order = order_pool_acquire(pool);
+    if (order == NULL) return NULL;
+    order->is_bid = isBid;
+    order->price = price;
+    order->quantity = qty;
+    queue_push(s->levels[price], order);
     if (side_is_empty(s) || is_better_price(s, price, s->best)) s->best = price;
-    return true;
+    return order;
 }
 
-OrderStatus place_order(Orderbook* book, bool isBid, uint64_t price, uint64_t qty, Matches* m) {
+OrderStatus place_order(Orderbook* book, bool isBid, uint64_t price, uint64_t qty, Matches* m, uint64_t* order_id) {
+    if (order_id != NULL) *order_id = ORDER_ID_NONE;
     if (qty == 0)          return FAILED_ZERO_QUANTITY;
     if (price > MAX_PRICE) return FAILED_PRICE_TOO_FAR;
 
     Side* own      = isBid ? &book->bids : &book->asks;
     Side* opposite = isBid ? &book->asks : &book->bids;
 
-    uint64_t remaining_qty = match_against(opposite, price, qty, m);
-    if (remaining_qty > 0 && !rest_order(own, price, remaining_qty))
-        return FAILED_OUT_OF_MEMORY;
+    uint64_t remaining_qty = match_against(book->pool, opposite, price, qty, m);
+    if (remaining_qty == 0) return ORDER_OK;
+
+    Order* order = rest_order(book->pool, own, isBid, price, remaining_qty);
+    if (order == NULL) return FAILED_OUT_OF_MEMORY;
+    if (order_id != NULL) *order_id = order->id;
     return ORDER_OK;
 }
 
@@ -141,7 +161,14 @@ OrderStatus place_market_order(Orderbook* book, bool isBid, uint64_t qty, Matche
     if (side_is_empty(opposite)) return FAILED_NO_LIQUIDITY;
 
     uint64_t any_price = isBid ? MAX_PRICE : 0;
-    match_against(opposite, any_price, qty, m);
+    match_against(book->pool, opposite, any_price, qty, m);
+    return ORDER_OK;
+}
+
+OrderStatus cancel_order(Orderbook* book, uint64_t order_id) {
+    Order* order = order_pool_get(book->pool, order_id);
+    if (order == NULL) return FAILED_ORDER_NOT_FOUND;
+    remove_order(book->pool, order->is_bid ? &book->bids : &book->asks, order);
     return ORDER_OK;
 }
 

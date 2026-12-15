@@ -2,9 +2,13 @@
 #include "../vendor/Unity/src/unity.h"
 
 static Queue* queue;
+static Order a, b, c;
 
 void setUp() {
     queue = queue_create();
+    a = (Order){ .quantity = 1 };
+    b = (Order){ .quantity = 2 };
+    c = (Order){ .quantity = 3 };
 }
 
 void tearDown() {
@@ -12,87 +16,94 @@ void tearDown() {
     queue = NULL;
 }
 
-void test_new_queue_is_empty() {
+void test_new_queue_is_empty_and_has_no_front() {
+    TEST_ASSERT(queue_is_empty(queue));
+    TEST_ASSERT_NULL(queue_front(queue));
+}
+
+void test_given_empty_queue_pushing_an_order_makes_it_the_front() {
+    queue_push(queue, &a);
+
+    TEST_ASSERT(!queue_is_empty(queue));
+    TEST_ASSERT(queue_front(queue) == &a);
+}
+
+void test_unlinking_front_repeatedly_yields_orders_in_the_order_they_were_pushed() {
+    queue_push(queue, &a);
+    queue_push(queue, &b);
+    queue_push(queue, &c);
+
+    TEST_ASSERT(queue_front(queue) == &a);
+    queue_unlink(queue, &a);
+    TEST_ASSERT(queue_front(queue) == &b);
+    queue_unlink(queue, &b);
+    TEST_ASSERT(queue_front(queue) == &c);
+    queue_unlink(queue, &c);
     TEST_ASSERT(queue_is_empty(queue));
 }
 
-void test_given_empty_queue_pushing_an_item_makes_it_not_empty() {
-    const bool pushed = queue_push(queue, 5);
-
-    TEST_ASSERT(pushed);
-    TEST_ASSERT(!queue_is_empty(queue));
-}
-
-void test_peeking_returns_front_item_without_removing_it() {
-    queue_push(queue, 5);
-
-    TEST_ASSERT(queue_peek(queue) == 5);
-    TEST_ASSERT(queue_peek(queue) == 5);
-    TEST_ASSERT(!queue_is_empty(queue));
-}
-
-void test_popping_returns_items_in_the_order_they_were_pushed() {
-    queue_push(queue, 1);
-    queue_push(queue, 2);
-    queue_push(queue, 3);
-
-    TEST_ASSERT(queue_pop(queue) == 1);
-    TEST_ASSERT(queue_pop(queue) == 2);
-    TEST_ASSERT(queue_pop(queue) == 3);
-}
-
-void test_given_last_item_popped_queue_is_empty_and_accepts_new_items() {
-    queue_push(queue, 1);
-    queue_pop(queue);
+void test_unlinking_only_order_empties_the_queue_and_it_accepts_new_orders() {
+    queue_push(queue, &a);
+    queue_unlink(queue, &a);
 
     TEST_ASSERT(queue_is_empty(queue));
+    TEST_ASSERT_NULL(queue_front(queue));
 
-    queue_push(queue, 2);
+    queue_push(queue, &b);
 
-    TEST_ASSERT(!queue_is_empty(queue));
-    TEST_ASSERT(queue_peek(queue) == 2);
+    TEST_ASSERT(queue_front(queue) == &b);
 }
 
-void test_peeking_or_popping_empty_queue_returns_zero() {
-    TEST_ASSERT(queue_peek(queue) == 0);
-    TEST_ASSERT(queue_pop(queue) == 0);
+void test_unlinking_middle_order_keeps_fifo_order_of_the_rest() {
+    queue_push(queue, &a);
+    queue_push(queue, &b);
+    queue_push(queue, &c);
+
+    queue_unlink(queue, &b);
+
+    TEST_ASSERT(queue_front(queue) == &a);
+    queue_unlink(queue, &a);
+    TEST_ASSERT(queue_front(queue) == &c);
+    queue_unlink(queue, &c);
     TEST_ASSERT(queue_is_empty(queue));
 }
 
-void test_given_many_items_pushed_queue_grows_and_keeps_fifo_order() {
-    const uint64_t count = 100000;
+void test_unlinking_back_order_then_pushing_appends_after_the_remaining_ones() {
+    queue_push(queue, &a);
+    queue_push(queue, &b);
 
-    for (uint64_t i = 1; i <= count; i++) {
-        TEST_ASSERT(queue_push(queue, i));
+    queue_unlink(queue, &b);
+    queue_push(queue, &c);
+
+    TEST_ASSERT(queue_front(queue) == &a);
+    queue_unlink(queue, &a);
+    TEST_ASSERT(queue_front(queue) == &c);
+    queue_unlink(queue, &c);
+    TEST_ASSERT(queue_is_empty(queue));
+}
+
+void test_given_many_orders_unlinking_every_other_one_keeps_fifo_order_of_the_rest() {
+    enum { COUNT = 100000 };
+    static Order orders[COUNT];
+
+    for (int i = 0; i < COUNT; i++) queue_push(queue, &orders[i]);
+    for (int i = 0; i < COUNT; i += 2) queue_unlink(queue, &orders[i]);
+
+    for (int i = 1; i < COUNT; i += 2) {
+        TEST_ASSERT(queue_front(queue) == &orders[i]);
+        queue_unlink(queue, &orders[i]);
     }
-
-    for (uint64_t i = 1; i <= count; i++) {
-        TEST_ASSERT(queue_pop(queue) == i);
-    }
-
     TEST_ASSERT(queue_is_empty(queue));
-}
-
-void test_reducing_front_item_lowers_its_quantity_and_keeps_it_at_the_front() {
-    queue_push(queue, 5);
-    queue_push(queue, 7);
-
-    queue_reduce_front(queue, 2);
-
-    TEST_ASSERT(queue_peek(queue) == 3);
-    TEST_ASSERT(queue_pop(queue) == 3);
-    TEST_ASSERT(queue_pop(queue) == 7);
 }
 
 int main(void) {
     UNITY_BEGIN();
-    RUN_TEST(test_new_queue_is_empty);
-    RUN_TEST(test_given_empty_queue_pushing_an_item_makes_it_not_empty);
-    RUN_TEST(test_peeking_returns_front_item_without_removing_it);
-    RUN_TEST(test_popping_returns_items_in_the_order_they_were_pushed);
-    RUN_TEST(test_given_last_item_popped_queue_is_empty_and_accepts_new_items);
-    RUN_TEST(test_peeking_or_popping_empty_queue_returns_zero);
-    RUN_TEST(test_given_many_items_pushed_queue_grows_and_keeps_fifo_order);
-    RUN_TEST(test_reducing_front_item_lowers_its_quantity_and_keeps_it_at_the_front);
+    RUN_TEST(test_new_queue_is_empty_and_has_no_front);
+    RUN_TEST(test_given_empty_queue_pushing_an_order_makes_it_the_front);
+    RUN_TEST(test_unlinking_front_repeatedly_yields_orders_in_the_order_they_were_pushed);
+    RUN_TEST(test_unlinking_only_order_empties_the_queue_and_it_accepts_new_orders);
+    RUN_TEST(test_unlinking_middle_order_keeps_fifo_order_of_the_rest);
+    RUN_TEST(test_unlinking_back_order_then_pushing_appends_after_the_remaining_ones);
+    RUN_TEST(test_given_many_orders_unlinking_every_other_one_keeps_fifo_order_of_the_rest);
     return UNITY_END();
 }

@@ -11,7 +11,10 @@ typedef enum {
    FAILED_OUT_OF_MEMORY,
    FAILED_PRICE_TOO_FAR,
    FAILED_NO_LIQUIDITY,
+   FAILED_ORDER_NOT_FOUND,
 } OrderStatus;
+
+#define ORDER_ID_NONE 0
 
 typedef struct Orderbook Orderbook;
 
@@ -34,8 +37,9 @@ Matches* matches_create(void);
 void matches_destroy(Matches* matches);
 
 
-OrderStatus place_order(Orderbook* orderbook, bool isBid, uint64_t price, uint64_t quantity, Matches* out);
+OrderStatus place_order(Orderbook* orderbook, bool isBid, uint64_t price, uint64_t quantity, Matches* out, uint64_t* order_id);
 OrderStatus place_market_order(Orderbook* orderbook, bool isBid, uint64_t quantity, Matches* out);
+OrderStatus cancel_order(Orderbook* orderbook, uint64_t order_id);
 uint64_t best_bid(Orderbook* orderbook);
 uint64_t best_ask(Orderbook* orderbook);
 
